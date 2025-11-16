@@ -1,0 +1,39 @@
+<div class="task-card priority-{{ task.priority }}" data-task-id="{{ task.id }}" draggable="true" ondragstart="handleDragStart(event)" ondragend="handleDragEnd(event)">
+    <div class="task-card-header">
+        <h4 class="task-title">{{ task.title }}</h4>
+        <div class="task-actions">
+            <button class="btn-icon-small" draggable="false" onclick="event.stopPropagation(); viewTask({{ task.id }})" title="Ознакомиться">👁️</button>
+            <button class="btn-icon-small" draggable="false" onclick="event.stopPropagation(); editTask({{ task.id }})" title="Редактировать">✏️</button>
+            <button class="btn-icon-small" draggable="false" onclick="event.stopPropagation(); deleteTask({{ task.id }})" title="Удалить">🗑️</button>
+        </div>
+    </div>
+    {% if task.description %}
+    <p class="task-description">{{ task.description }}</p>
+    {% endif %}
+    <div class="task-meta">
+        <span class="priority-badge priority-{{ task.priority }}">
+            {% if task.priority == 'high' %}🔴 Высокий
+            {% elif task.priority == 'medium' %}🟡 Средний
+            {% else %}🟢 Низкий
+            {% endif %}
+        </span>
+        {% if task.due_date %}
+        <span class="due-date {% if task.due_date < today %}overdue{% endif %}">
+            📅 {{ task.due_date.strftime('%d.%m.%Y') }}
+        </span>
+        {% endif %}
+    </div>
+    <div class="task-users">
+        {% if task.creator %}
+        <span class="user-badge" title="Создатель: {{ task.creator.username }}">
+            👤 {{ task.creator.username }}
+        </span>
+        {% endif %}
+        {% if task.assignee %}
+        <span class="user-badge assignee" title="Назначено: {{ task.assignee.username }}">
+            ➡️ {{ task.assignee.username }}
+        </span>
+        {% endif %}
+    </div>
+</div>
+

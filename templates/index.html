@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Проекты - TaskManager{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Мои проекты</h1>
+    <button class="btn btn-primary" onclick="openCreateProjectModal()">+ Создать проект</button>
+</div>
+
+<div class="projects-grid" id="projectsGrid">
+    {% if projects %}
+        {% for project in projects %}
+        <div class="project-card" data-project-id="{{ project.id }}">
+            <div class="project-card-header">
+                <h3>{{ project.name }}</h3>
+                <div class="project-actions">
+                    <button class="btn-icon" onclick="editProject({{ project.id }})" title="Редактировать">✏️</button>
+                    <button class="btn-icon" onclick="deleteProject({{ project.id }})" title="Удалить">🗑️</button>
+                </div>
+            </div>
+            {% if project.description %}
+            <p class="project-description">{{ project.description }}</p>
+            {% endif %}
+            <div class="project-stats">
+                <span>Задач: {{ project.tasks|length }}</span>
+                {% if project.creator %}
+                <span class="project-creator">👤 {{ project.creator.username }}</span>
+                {% endif %}
+            </div>
+            <div class="project-card-footer">
+                <a href="{{ url_for('get_tasks', project_id=project.id) }}" class="btn btn-secondary">Открыть</a>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="empty-state">
+            <p>У вас пока нет проектов. Создайте первый проект!</p>
+        </div>
+    {% endif %}
+</div>
+
+<!-- Модальное окно создания/редактирования проекта -->
+<div id="projectModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="modalTitle">Создать проект</h2>
+            <span class="close" onclick="closeProjectModal()">&times;</span>
+        </div>
+        <form id="projectForm" onsubmit="saveProject(event)">
+            <input type="hidden" id="projectId" name="project_id">
+            <div class="form-group">
+                <label for="projectName">Название проекта *</label>
+                <input type="text" id="projectName" name="name" required>
+            </div>
+            <div class="form-group">
+                <label for="projectDescription">Описание</label>
+                <textarea id="projectDescription" name="description" rows="4"></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeProjectModal()">Отмена</button>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+

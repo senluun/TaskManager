@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}{{ project.name }} - Задачи{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <div>
+        <a href="{{ url_for('index') }}" class="back-link">← Назад к проектам</a>
+        <h1>{{ project.name }}</h1>
+        {% if project.description %}
+        <p class="project-description">{{ project.description }}</p>
+        {% endif %}
+    </div>
+    <button class="btn btn-primary" onclick="openCreateTaskModal()">+ Создать задачу</button>
+</div>
+
+<div class="kanban-board">
+    <div class="kanban-column" data-status="todo">
+        <div class="column-header">
+            <h2>К выполнению</h2>
+            <span class="task-count" id="count-todo">{{ tasks|selectattr('status', 'equalto', 'todo')|list|length }}</span>
+        </div>
+        <div class="task-list" id="todo-list">
+            {% for task in tasks %}
+                {% if task.status == 'todo' %}
+                    {% include 'task_card.html' %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="kanban-column" data-status="in_progress">
+        <div class="column-header">
+            <h2>В работе</h2>
+            <span class="task-count" id="count-in_progress">{{ tasks|selectattr('status', 'equalto', 'in_progress')|list|length }}</span>
+        </div>
+        <div class="task-list" id="in_progress-list">
+            {% for task in tasks %}
+                {% if task.status == 'in_progress' %}
+                    {% include 'task_card.html' %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="kanban-column" data-status="done">
+        <div class="column-header">
+            <h2>Выполнено</h2>
+            <span class="task-count" id="count-done">{{ tasks|selectattr('status', 'equalto', 'done')|list|length }}</span>
+        </div>
+        <div class="task-list" id="done-list">
+            {% for task in tasks %}
+                {% if task.status == 'done' %}
+                    {% include 'task_card.html' %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно создания/редактирования задачи -->
+<div id="taskModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="taskModalTitle">Создать задачу</h2>
+            <span class="close" onclick="closeTaskModal()">&times;</span>
+        </div>
+        <form id="taskForm" onsubmit="saveTask(event)">
+            <input type="hidden" id="taskId" name="task_id">
+            <div class="form-group">
+                <label for="taskTitle">Название задачи *</label>
+                <input type="text" id="taskTitle" name="title" required>
+            </div>
+            <div class="form-group">
+                <label for="taskDescription">Описание</label>
+                <textarea id="taskDescription" name="description" rows="4"></textarea>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="taskStatus">Статус</label>
+                    <select id="taskStatus" name="status">
+                        <option value="todo">К выполнению</option>
+                        <option value="in_progress">В работе</option>
+                        <option value="done">Выполнено</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="taskPriority">Приоритет</label>
+                    <select id="taskPriority" name="priority">
+                        <option value="low">Низкий</option>
+                        <option value="medium" selected>Средний</option>
+                        <option value="high">Высокий</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="taskDueDate">Срок выполнения</label>
+                    <input type="date" id="taskDueDate" name="due_date" max="9999-12-31" min="1900-01-01">
+                </div>
+                <div class="form-group">
+                    <label for="taskAssignedTo">Назначить пользователю</label>
+                    <div class="autocomplete-wrapper">
+                        <input type="text" id="taskAssignedTo" name="assigned_to" placeholder="Введите имя или username" autocomplete="off">
+                        <input type="hidden" id="taskAssignedToId" name="assigned_to_id">
+                        <div id="userSuggestions" class="autocomplete-suggestions"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <button type="button" class="btn btn-secondary" onclick="closeTaskModal()">Отмена</button>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Модальное окно просмотра задачи -->
+<div id="viewTaskModal" class="modal">
+    <div class="modal-content">
+        <div class="modal-header">
+            <h2 id="viewTaskTitle">Просмотр задачи</h2>
+            <span class="close" onclick="closeViewTaskModal()">&times;</span>
+        </div>
+        <div id="viewTaskContent" class="view-task-content">
+            <!-- Содержимое будет загружено динамически -->
+        </div>
+        <div class="form-actions">
+            <button type="button" class="btn btn-secondary" onclick="closeViewTaskModal()">Закрыть</button>
+            <button type="button" class="btn btn-primary" id="editTaskFromViewBtn" onclick="editTaskFromView()">Редактировать</button>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    const PROJECT_ID = {{ project.id }};
+    let allUsers = [];
+    let selectedUserId = null;
+    
+    // Загрузка списка пользователей для назначения
+    document.addEventListener('DOMContentLoaded', function() {
+        fetch('/users')
+            .then(response => response.json())
+            .then(users => {
+                allUsers = users;
+                initUserAutocomplete();
+            })
+            .catch(error => console.error('Ошибка при загрузке пользователей:', error));
+    });
+    
+    function initUserAutocomplete() {
+        const input = document.getElementById('taskAssignedTo');
+        const hiddenInput = document.getElementById('taskAssignedToId');
+        const suggestions = document.getElementById('userSuggestions');
+        
+        input.addEventListener('input', function() {
+            const query = this.value.toLowerCase().trim();
+            if (query.length < 1) {
+                suggestions.innerHTML = '';
+                suggestions.classList.remove('show');
+                selectedUserId = null;
+                hiddenInput.value = '';
+                return;
+            }
+            
+            const filtered = allUsers.filter(user => {
+                const username = (user.username || '').toLowerCase();
+                const fullName = (user.full_name || '').toLowerCase();
+                return username.includes(query) || fullName.includes(query);
+            });
+            
+            if (filtered.length === 0) {
+                suggestions.innerHTML = '<div class="suggestion-item">Пользователь не найден</div>';
+            } else {
+                suggestions.innerHTML = filtered.map(user => {
+                    const display = user.username + (user.full_name ? ` (${user.full_name})` : '');
+                    return `<div class="suggestion-item" data-user-id="${user.id}" data-username="${user.username}">${display}</div>`;
+                }).join('');
+            }
+            
+            suggestions.classList.add('show');
+            
+            // Обработка клика по подсказке
+            suggestions.querySelectorAll('.suggestion-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    const userId = this.dataset.userId;
+                    const username = this.dataset.username;
+                    input.value = username;
+                    hiddenInput.value = userId;
+                    selectedUserId = userId;
+                    suggestions.innerHTML = '';
+                    suggestions.classList.remove('show');
+                });
+            });
+        });
+        
+        // Скрытие подсказок при клике вне
+        document.addEventListener('click', function(e) {
+            if (!input.contains(e.target) && !suggestions.contains(e.target)) {
+                suggestions.classList.remove('show');
+            }
+        });
+    }
+</script>
+{% endblock %}
+
